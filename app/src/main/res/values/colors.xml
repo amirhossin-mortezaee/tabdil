@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#0F766E</color>
+    <color name="brand_deep">#0B4F4A</color>
+    <color name="accent">#F59E0B</color>
+    <color name="ink">#0B1727</color>
+    <color name="muted">#5C6B7F</color>
+    <color name="paper">#F6F8FA</color>
+    <color name="card">#FFFFFF</color>
+    <color name="hairline">#E1E7EE</color>
+    <color name="chip_selected_text">#FFFFFF</color>
+</resources>

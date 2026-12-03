@@ -1,0 +1,17 @@
+# Build output
+.gradle/
+build/
+app/build/
+captures/
+*.iml
+.idea/
+
+# Local machine paths
+local.properties
+
+# Large binaries (not tracked; see README)
+_tools/
+app/src/main/assets/models/
+
+# Logs
+*.log

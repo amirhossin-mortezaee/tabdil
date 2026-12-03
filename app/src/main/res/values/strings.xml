@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">تبدیل</string>
+    <string name="tagline">هر فایل صوتی، ویدیویی یا متنی را به متن تبدیل کن — بدون اینترنت</string>
+
+    <string name="language_title">زبان گفتار</string>
+    <string name="language_note">برای صدای فارسی «فارسی» را انتخاب کن. «خودکار» زبان را از روی خود صدا حدس می‌زند.</string>
+    <string name="language_fa">فارسی</string>
+    <string name="language_en">English</string>
+    <string name="language_auto">خودکار</string>
+
+    <string name="card_file_title">فایل به متن</string>
+    <string name="card_file_desc">ویدیو، صدا یا فایل متنی را انتخاب کن</string>
+    <string name="action_pick_file">انتخاب فایل</string>
+
+    <string name="card_record_title">ضبط زنده</string>
+    <string name="card_record_desc">در پس‌زمینه ضبط کن و همزمان متن بگیر</string>
+    <string name="action_start_record">شروع ضبط</string>
+
+    <string name="card_history_title">تاریخچه</string>
+    <string name="card_history_desc">متن‌ها را ببین، کپی، اشتراک یا ذخیره کن</string>
+    <string name="action_history">تاریخچه</string>
+
+    <string name="footer_note">همهٔ پردازش روی همین گوشی انجام می‌شود؛ صدا و متن جایی فرستاده نمی‌شود.</string>
+
+    <string name="stage_extracting">استخراج صدا از فایل…</string>
+    <string name="stage_loading">آماده‌سازی موتور تشخیص گفتار…</string>
+    <string name="stage_recognizing">تشخیص گفتار…</string>
+    <string name="stage_saving">ذخیرهٔ متن…</string>
+    <string name="action_cancel">لغو</string>
+    <string name="action_back">بازگشت</string>
+
+    <string name="record_status_idle">برای شروع، دکمه را بزن</string>
+    <string name="record_status_preparing">آماده‌سازی…</string>
+    <string name="record_status_running">در حال ضبط — متن همزمان ساخته می‌شود</string>
+    <string name="record_live_title">متن زنده</string>
+    <string name="record_live_empty">هنوز متنی ساخته نشده…</string>
+    <string name="action_start">شروع ضبط</string>
+    <string name="action_stop">توقف و ذخیره</string>
+    <string name="record_note">می‌توانی برنامه را ببندی؛ ضبط در پس‌زمینه ادامه می‌یابد و متن ذخیره می‌شود.</string>
+    <string name="record_permission_denied">بدون دسترسی میکروفن ضبط ممکن نیست</string>
+    <string name="record_error">ضبط ناموفق بود</string>
+
+    <string name="transcript_title">متن</string>
+    <string name="transcript_empty">متنی وجود ندارد</string>
+    <string name="action_copy">کپی</string>
+    <string name="action_share">اشتراک</string>
+    <string name="action_save_txt">ذخیره در فایل</string>
+    <string name="copied">متن کپی شد</string>
+    <string name="nothing_to_copy">متنی برای کپی نیست</string>
+    <string name="save_dialog_title">ذخیرهٔ متن</string>
+    <string name="save_done">متن ذخیره شد</string>
+    <string name="save_failed">ذخیره ناموفق بود</string>
+
+    <string name="history_empty">هنوز متنی ساخته نشده. یک فایل انتخاب کن یا صدا ضبط کن.</string>
+    <string name="delete">حذف</string>
+    <string name="delete_confirm">این متن حذف شود؟</string>
+
+    <string name="source_file">فایل</string>
+    <string name="source_record">ضبط</string>
+    <string name="source_text">متن</string>
+
+    <string name="error_no_audio">این فایل هیچ صدایی ندارد. یک ویدیو یا فایل صوتی انتخاب کن.</string>
+    <string name="error_generic">تبدیل ناموفق بود</string>
+    <string name="error_read_text">خواندن فایل ممکن نشد</string>
+    <string name="error_pick">انتخاب فایل ممکن نشد</string>
+</resources>
