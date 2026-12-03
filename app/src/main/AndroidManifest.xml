@@ -61,6 +61,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".DownloadModelsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
+
         <service
             android:name=".recording.RecordingService"
             android:exported="false"

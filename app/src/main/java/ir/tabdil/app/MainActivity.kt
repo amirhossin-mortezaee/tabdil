@@ -15,6 +15,7 @@ import com.google.android.material.button.MaterialButton
 import ir.tabdil.app.audio.TextFileReader
 import ir.tabdil.app.data.TranscriptStore
 import ir.tabdil.app.databinding.ActivityMainBinding
+import ir.tabdil.app.ml.ModelManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,11 +35,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnPickFile.setOnClickListener {
+            if (needModels()) return@setOnClickListener
             runCatching {
                 pickFile.launch(arrayOf("audio/*", "video/*", "text/*", "application/*"))
             }.onFailure { toast(getString(R.string.error_pick)) }
         }
         binding.btnRecord.setOnClickListener {
+            if (needModels()) return@setOnClickListener
             startActivity(Intent(this, RecordActivity::class.java))
         }
         binding.btnHistory.setOnClickListener {
@@ -49,10 +52,38 @@ class MainActivity : AppCompatActivity() {
         binding.btnLanguageAuto.setOnClickListener { setLanguage(Preferences.LANGUAGE_AUTO) }
 
         updateLanguageChips()
+        binding.textModels.setOnClickListener {
+            startActivity(Intent(this, DownloadModelsActivity::class.java))
+        }
+        updateModelsStatus()
 
         if (savedInstanceState == null) {
             handleIntent(intent)
+            if (!ModelManager.isReady(this)) {
+                startActivity(Intent(this, DownloadModelsActivity::class.java))
+            }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateModelsStatus()
+    }
+
+    private fun updateModelsStatus() {
+        val ready = ModelManager.isReady(this)
+        binding.textModels.text = getString(
+            if (ready) R.string.models_ready else R.string.models_missing_hint
+        )
+        binding.textModels.setTextColor(
+            ContextCompat.getColor(this, if (ready) R.color.brand else R.color.accent)
+        )
+    }
+
+    private fun needModels(): Boolean {
+        if (ModelManager.isReady(this)) return false
+        startActivity(Intent(this, DownloadModelsActivity::class.java))
+        return true
     }
 
     private fun handleIntent(intent: Intent?) {

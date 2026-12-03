@@ -4,12 +4,12 @@
 
 **دانلود APK:** بخش [Releases](../../releases) همین مخزن.
 
-## چرا مدل‌ها در مخزن نیستند
+## مدل‌ها
 
-GitHub فایل بزرگ‌تر از ۱۰۰ مگابایت را قبول نمی‌کند، بنابراین این‌ها در مخزن نیستند و APK در Releases قرار دارد:
+مدل‌ها داخل APK نیستند تا حجم برنامه کم بماند. در اولین اجرا، خود برنامه حدود ۱۵۴ مگابایت مدل را از [release مدل‌ها](../../releases/tag/models-v1) دانلود و در پوشهٔ خصوصی برنامه (`files/models`) ذخیره می‌کند و از آن به بعد همه‌چیز آفلاین است.
 
-- `app/src/main/assets/models/` → `base-encoder.int8.onnx`، `base-decoder.int8.onnx`، `base-tokens.txt`، `silero_vad.onnx`
-- `_tools/sherpa-onnx.aar` (نسخهٔ آمادهٔ اندروید sherpa-onnx)
+- `base-encoder.int8.onnx`، `base-decoder.int8.onnx`، `base-tokens.txt` (Whisper base چندزبانه)
+- `silero_vad.onnx` (تشخیص گفتار برای تکه‌تکه کردن صدا)
 
 ## بیلد
 
@@ -17,6 +17,6 @@ GitHub فایل بزرگ‌تر از ۱۰۰ مگابایت را قبول نمی�
 ./gradlew :app:assembleDebug
 ```
 
-پیش‌نیاز: JDK 17، Android SDK (compileSdk 35، buildTools 35.0.0)، و فایل‌های بالا در مسیرهایشان.
+پیش‌نیاز: JDK 17، Android SDK (compileSdk 35، buildTools 35.0.0) و فایل `_tools/sherpa-onnx.aar` کنار پروژه (این فایل چون بزرگ‌تر از سقف GitHub است در مخزن نیست؛ از [انتشارهای sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases) قابل دریافت است).
 
 > `build.gradle` از آینهٔ Aliyun برای Google Maven استفاده می‌کند چون `dl.google.com` در محیط بیلد دسترسی نداشت؛ در صورت نیاز می‌توانید آن خطوط را حذف کنید.

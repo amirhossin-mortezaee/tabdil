@@ -64,4 +64,14 @@
     <string name="error_generic">تبدیل ناموفق بود</string>
     <string name="error_read_text">خواندن فایل ممکن نشد</string>
     <string name="error_pick">انتخاب فایل ممکن نشد</string>
+
+    <string name="download_title">دانلود مدل‌های تشخیص گفتار</string>
+    <string name="download_desc">برای تبدیل صدا به متن، یک بار حدود ۱۵۴ مگابایت مدل دانلود می‌شود. بعد از آن برنامه کاملاً آفلاین کار می‌کند.</string>
+    <string name="download_note">بهتر است با Wi-Fi دانلود کنی. اگر قطع شد، از همین صفحه دوباره شروع کن تا ادامه پیدا کند.</string>
+    <string name="download_done">مدل‌ها آماده شدند</string>
+    <string name="download_failed">دانلود ناموفق بود</string>
+    <string name="download_ready">مدل‌ها از قبل آماده‌اند</string>
+    <string name="action_retry">تلاش دوباره</string>
+    <string name="models_ready">مدل‌ها آماده‌اند — همه‌چیز آفلاین است</string>
+    <string name="models_missing_hint">مدل‌ها دانلود نشده‌اند — برای شروع دانلود بزن</string>
 </resources>

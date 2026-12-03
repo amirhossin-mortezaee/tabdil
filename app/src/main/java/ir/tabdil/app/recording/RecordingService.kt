@@ -20,6 +20,7 @@ import ir.tabdil.app.RecordActivity
 import ir.tabdil.app.TabdilApp
 import ir.tabdil.app.audio.WavFileWriter
 import ir.tabdil.app.data.TranscriptStore
+import ir.tabdil.app.ml.ModelManager
 import ir.tabdil.app.speech.Transcriber
 import java.io.File
 import java.text.SimpleDateFormat
@@ -80,6 +81,14 @@ class RecordingService : Service() {
         LiveState.running.value = true
         LiveState.status.value = getString(R.string.record_status_preparing)
         startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.record_status_preparing), true))
+        if (!ModelManager.isReady(applicationContext)) {
+            running = false
+            LiveState.running.value = false
+            LiveState.status.value = getString(R.string.models_missing_hint)
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return
+        }
         decoder = Executors.newSingleThreadExecutor()
         worker = Thread({ capture() }, "tabdil-capture").apply { start() }
     }

@@ -33,10 +33,6 @@ android {
         jvmTarget = '17'
     }
 
-    androidResources {
-        noCompress 'onnx', 'txt'
-    }
-
     buildFeatures {
         viewBinding true
     }

@@ -11,6 +11,7 @@ import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import ir.tabdil.app.audio.WavFileReader
+import ir.tabdil.app.ml.ModelManager
 import java.io.File
 
 /**
@@ -20,10 +21,6 @@ import java.io.File
 object Transcriber {
     const val SAMPLE_RATE = 16000
     private const val TAG = "Transcriber"
-    private const val ENCODER = "models/base-encoder.int8.onnx"
-    private const val DECODER = "models/base-decoder.int8.onnx"
-    private const val TOKENS = "models/base-tokens.txt"
-    private const val VAD_MODEL = "models/silero_vad.onnx"
 
     data class Segment(val startMs: Long, val endMs: Long, val text: String)
 
@@ -37,15 +34,20 @@ object Transcriber {
         if (existing != null) runCatching { existing.release() }
         recognizer = null
 
+        val app = context.applicationContext
+        if (!ModelManager.isReady(app)) {
+            throw IllegalStateException("مدل‌ها دانلود نشده‌اند")
+        }
+
         val whisper = OfflineWhisperModelConfig(
-            encoder = ENCODER,
-            decoder = DECODER,
+            encoder = ModelManager.path(app, ModelManager.ENCODER),
+            decoder = ModelManager.path(app, ModelManager.DECODER),
             language = language,
             task = "transcribe",
         )
         val modelConfig = OfflineModelConfig(
             whisper = whisper,
-            tokens = TOKENS,
+            tokens = ModelManager.path(app, ModelManager.TOKENS),
             numThreads = 2,
             modelType = "whisper",
         )
@@ -56,7 +58,7 @@ object Transcriber {
             decodingMethod = "greedy_search"
         }
 
-        val created = OfflineRecognizer(context.applicationContext.assets, config)
+        val created = OfflineRecognizer(config = config)
         recognizer = created
         recognizerLanguage = language
         return created
@@ -80,8 +82,12 @@ object Transcriber {
     }
 
     fun createVad(context: Context): Vad {
+        val app = context.applicationContext
+        if (!ModelManager.isReady(app)) {
+            throw IllegalStateException("مدل‌ها دانلود نشده‌اند")
+        }
         val silero = SileroVadModelConfig(
-            model = VAD_MODEL,
+            model = ModelManager.path(app, ModelManager.VAD),
             threshold = 0.5f,
             minSilenceDuration = 0.25f,
             minSpeechDuration = 0.25f,
@@ -93,7 +99,7 @@ object Transcriber {
             sampleRate = SAMPLE_RATE,
             numThreads = 1,
         )
-        return Vad(context.applicationContext.assets, config)
+        return Vad(config = config)
     }
 
     fun transcribeWav(
