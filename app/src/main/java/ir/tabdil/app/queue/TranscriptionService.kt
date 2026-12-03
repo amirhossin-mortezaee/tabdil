@@ -49,20 +49,33 @@ class TranscriptionService : Service() {
 
         val worker = executor ?: return START_NOT_STICKY
         active.incrementAndGet()
-        worker.execute {
-            try {
-                runJob(job)
-            } finally {
-                if (active.decrementAndGet() == 0 && !TranscriptionQueue.hasActive()) {
-                    finishService()
+        runCatching {
+            worker.execute {
+                try {
+                    runJob(job)
+                } finally {
+                    if (active.decrementAndGet() == 0 && !TranscriptionQueue.hasActive()) {
+                        finishService()
+                    }
                 }
+            }
+        }.onFailure {
+            active.decrementAndGet()
+            TranscriptionQueue.update(job.id) {
+                it.copy(
+                    state = TranscriptionQueue.State.FAILED,
+                    stage = "سرویس تبدیل بسته شد؛ دوباره امتحان کن",
+                    error = "سرویس تبدیل بسته شد؛ دوباره امتحان کن",
+                    etaMs = -1L,
+                )
             }
         }
         return START_NOT_STICKY
     }
 
     private fun ensureExecutor() {
-        if (executor == null) {
+        val current = executor
+        if (current == null || current.isShutdown) {
             executor = Executors.newFixedThreadPool(TranscriptionQueue.parallelism(this))
         }
     }
