@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
+import ir.tabdil.app.ml.ModelManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Collections
 import java.util.UUID
@@ -41,8 +42,9 @@ object TranscriptionQueue {
     private val cancelled = Collections.synchronizedSet(HashSet<String>())
 
     /**
-     * How many files may be converted at once: 3 on a strong phone, 2 on a mid one,
-     * 1 on a low-RAM device (each worker holds its own Whisper model in memory).
+     * How many files may be converted at once. Each worker holds its own copy of
+     * the selected Whisper model, so the cap depends on both the phone and the
+     * model: 3 on a strong phone with tiny, 2 with base, 1 with small.
      */
     fun parallelism(context: Context): Int {
         val manager = context.applicationContext.getSystemService(ActivityManager::class.java)
@@ -51,11 +53,17 @@ object TranscriptionQueue {
         manager?.getMemoryInfo(info)
         val totalGb = info.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)
         val cores = Runtime.getRuntime().availableProcessors()
-        return when {
+        val hardware = when {
             cores >= 8 && totalGb >= 5.0 -> 3
             cores >= 4 && totalGb >= 3.0 -> 2
             else -> 1
         }
+        val forModel = when (ModelManager.selected(context.applicationContext).id) {
+            "small" -> 1
+            "base" -> 2
+            else -> 3
+        }
+        return minOf(hardware, forModel)
     }
 
     fun enqueue(context: Context, uri: Uri, name: String, kind: Kind): Job {
