@@ -6,17 +6,19 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineStream
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import ir.tabdil.app.audio.WavFileReader
 import ir.tabdil.app.ml.ModelManager
+import kotlinx.coroutines.CancellationException
 import java.io.File
 
 /**
- * Offline speech recognition with Whisper (int8) plus Silero VAD segmentation.
- * Everything runs on the device through sherpa-onnx; no network is used.
+ * Offline speech recognition with Whisper (int8) and Silero VAD segmentation.
+ * Models are loaded from the app's files directory; no network is used here.
  */
 object Transcriber {
     const val SAMPLE_RATE = 16000
@@ -24,21 +26,16 @@ object Transcriber {
 
     data class Segment(val startMs: Long, val endMs: Long, val text: String)
 
-    private var recognizer: OfflineRecognizer? = null
-    private var recognizerLanguage: String? = null
+    private const val WINDOW = 512
 
-    @Synchronized
-    fun recognizer(context: Context, language: String): OfflineRecognizer {
-        val existing = recognizer
-        if (existing != null && recognizerLanguage == language) return existing
-        if (existing != null) runCatching { existing.release() }
-        recognizer = null
+    private var liveRecognizer: OfflineRecognizer? = null
+    private var liveLanguage: String? = null
 
+    fun createRecognizer(context: Context, language: String): OfflineRecognizer {
         val app = context.applicationContext
         if (!ModelManager.isReady(app)) {
             throw IllegalStateException("مدل‌ها دانلود نشده‌اند")
         }
-
         val whisper = OfflineWhisperModelConfig(
             encoder = ModelManager.path(app, ModelManager.ENCODER),
             decoder = ModelManager.path(app, ModelManager.DECODER),
@@ -57,28 +54,7 @@ object Transcriber {
         ).apply {
             decodingMethod = "greedy_search"
         }
-
-        val created = OfflineRecognizer(config = config)
-        recognizer = created
-        recognizerLanguage = language
-        return created
-    }
-
-    @Synchronized
-    fun decodeSamples(context: Context, language: String, samples: FloatArray): String {
-        if (samples.size < SAMPLE_RATE / 4) return ""
-        val engine = recognizer(context, language)
-        val stream = engine.createStream()
-        return try {
-            stream.acceptWaveform(samples, SAMPLE_RATE)
-            engine.decode(stream)
-            engine.getResult(stream).text.trim()
-        } catch (t: Throwable) {
-            Log.w(TAG, "decode failed", t)
-            ""
-        } finally {
-            runCatching { stream.release() }
-        }
+        return OfflineRecognizer(config = config)
     }
 
     fun createVad(context: Context): Vad {
@@ -91,7 +67,7 @@ object Transcriber {
             threshold = 0.5f,
             minSilenceDuration = 0.25f,
             minSpeechDuration = 0.25f,
-            windowSize = 512,
+            windowSize = WINDOW,
             maxSpeechDuration = 20f,
         )
         val config = VadModelConfig(
@@ -102,50 +78,92 @@ object Transcriber {
         return Vad(config = config)
     }
 
+    @Synchronized
+    private fun sharedRecognizer(context: Context, language: String): OfflineRecognizer {
+        val existing = liveRecognizer
+        if (existing != null && liveLanguage == language) return existing
+        if (existing != null) runCatching { existing.release() }
+        liveRecognizer = null
+        val created = createRecognizer(context, language)
+        liveRecognizer = created
+        liveLanguage = language
+        return created
+    }
+
+    /** Used by the live recording service, where a single stream decodes as audio arrives. */
+    @Synchronized
+    fun decodeSamples(context: Context, language: String, samples: FloatArray): String {
+        if (samples.size < SAMPLE_RATE / 4) return ""
+        val engine = sharedRecognizer(context, language)
+        return decodeWith(engine, samples)
+    }
+
+    private fun decodeWith(engine: OfflineRecognizer, samples: FloatArray): String {
+        if (samples.size < SAMPLE_RATE / 4) return ""
+        val stream: OfflineStream = engine.createStream()
+        return try {
+            stream.acceptWaveform(samples, SAMPLE_RATE)
+            engine.decode(stream)
+            engine.getResult(stream).text.trim()
+        } catch (t: Throwable) {
+            Log.w(TAG, "decode failed", t)
+            ""
+        } finally {
+            runCatching { stream.release() }
+        }
+    }
+
+    /**
+     * Transcribes a 16 kHz mono WAV file. Each call owns its own recognizer and VAD,
+     * so several queued files can be converted at the same time.
+     */
     fun transcribeWav(
         context: Context,
         wav: File,
         language: String,
+        isCancelled: () -> Boolean = { false },
         onProgress: (Float) -> Unit = {},
-        onText: (String) -> Unit = {},
     ): List<Segment> {
+        val app = context.applicationContext
         val reader = WavFileReader(wav)
         val total = reader.totalSamples.coerceAtLeast(1L)
         val segments = ArrayList<Segment>()
         val text = StringBuilder()
-        val vad = createVad(context)
-        val chunk = ShortArray(512)
-        val window = FloatArray(512)
+        val vad = createVad(app)
+        val recognizer = createRecognizer(app, language)
+        val chunk = ShortArray(WINDOW)
+        val window = FloatArray(WINDOW)
         try {
             var position = 0L
             while (position < total) {
+                if (isCancelled()) throw CancellationException()
                 val n = reader.read(position, chunk)
                 if (n <= 0) break
                 for (i in 0 until n) window[i] = chunk[i] / 32768f
                 vad.acceptWaveform(window.copyOf(n))
                 position += n
-                drain(context, vad, language, segments, text, onText)
+                drain(recognizer, vad, segments, text)
                 onProgress(position.toFloat() / total)
             }
             vad.flush()
-            drain(context, vad, language, segments, text, onText)
+            drain(recognizer, vad, segments, text)
+
             if (segments.isEmpty() && total > SAMPLE_RATE) {
-                decodeWindows(context, reader, total, language, segments, text, onText, onProgress)
+                decodeWindows(recognizer, reader, total, segments, text, onProgress, isCancelled)
             }
         } finally {
             runCatching { vad.release() }
+            runCatching { recognizer.release() }
             reader.close()
         }
         return segments
     }
 
     private fun drain(
-        context: Context,
+        recognizer: OfflineRecognizer,
         vad: Vad,
-        language: String,
         segments: MutableList<Segment>,
         text: StringBuilder,
-        onText: (String) -> Unit,
     ) {
         while (!vad.empty()) {
             val segment = vad.front()
@@ -154,30 +172,29 @@ object Transcriber {
             if (samples.size < SAMPLE_RATE / 5) continue
             val startMs = segment.start * 1000L / SAMPLE_RATE
             val endMs = startMs + samples.size * 1000L / SAMPLE_RATE
-            val result = decodeSamples(context, language, samples)
+            val result = decodeWith(recognizer, samples)
             if (result.isNotBlank()) {
                 segments.add(Segment(startMs, endMs, result))
                 if (text.isNotEmpty()) text.append(' ')
                 text.append(result)
-                onText(text.toString())
             }
         }
     }
 
     private fun decodeWindows(
-        context: Context,
+        recognizer: OfflineRecognizer,
         reader: WavFileReader,
         total: Long,
-        language: String,
         segments: MutableList<Segment>,
         text: StringBuilder,
-        onText: (String) -> Unit,
         onProgress: (Float) -> Unit,
+        isCancelled: () -> Boolean,
     ) {
         val windowSamples = 25 * SAMPLE_RATE
         val buffer = ShortArray(windowSamples)
         var start = 0L
         while (start < total) {
+            if (isCancelled()) throw CancellationException()
             val length = minOf(windowSamples.toLong(), total - start).toInt()
             var read = 0
             while (read < length) {
@@ -186,15 +203,15 @@ object Transcriber {
                 read += n
             }
             if (read <= 0) break
+
             val floats = FloatArray(read) { buffer[it] / 32768f }
-            val result = decodeSamples(context, language, floats)
+            val result = decodeWith(recognizer, floats)
             if (result.isNotBlank()) {
                 val startMs = start * 1000L / SAMPLE_RATE
                 val endMs = (start + read) * 1000L / SAMPLE_RATE
                 segments.add(Segment(startMs, endMs, result))
                 if (text.isNotEmpty()) text.append(' ')
                 text.append(result)
-                onText(text.toString())
             }
             start += read
             onProgress(start.toFloat() / total)

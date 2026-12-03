@@ -19,10 +19,20 @@ class TabdilApp : Application() {
             channel.description = "وضعیت ضبط صدا در پس‌زمینه"
             channel.setShowBadge(false)
             manager?.createNotificationChannel(channel)
+
+            val jobs = NotificationChannel(
+                CHANNEL_JOBS,
+                "تبدیل فایل به متن",
+                NotificationManager.IMPORTANCE_LOW,
+            )
+            jobs.description = "پیشرفت تبدیل فایل‌ها در پس‌زمینه"
+            jobs.setShowBadge(false)
+            manager?.createNotificationChannel(jobs)
         }
     }
 
     companion object {
         const val CHANNEL_RECORDING = "recording"
+        const val CHANNEL_JOBS = "jobs"
     }
 }

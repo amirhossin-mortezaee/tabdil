@@ -74,4 +74,8 @@
     <string name="action_retry">تلاش دوباره</string>
     <string name="models_ready">مدل‌ها آماده‌اند — همه‌چیز آفلاین است</string>
     <string name="models_missing_hint">مدل‌ها دانلود نشده‌اند — برای شروع دانلود بزن</string>
+
+    <string name="panel_title">در حال تبدیل</string>
+    <string name="panel_clear">پاک کردن</string>
+    <string name="job_cancel">لغو</string>
 </resources>

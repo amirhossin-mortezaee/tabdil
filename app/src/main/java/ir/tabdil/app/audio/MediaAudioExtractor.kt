@@ -24,6 +24,7 @@ object MediaAudioExtractor {
         context: Context,
         uri: Uri,
         out: File,
+        isCancelled: () -> Boolean = { false },
         onProgress: (Long, Long) -> Unit = { _, _ -> },
     ): Long {
         val extractor = MediaExtractor()
@@ -52,9 +53,9 @@ object MediaAudioExtractor {
             val writer = WavFileWriter(out, TARGET_SAMPLE_RATE, 1)
             try {
                 if (mime == "audio/raw") {
-                    decodeRaw(extractor, format, writer, durationUs, onProgress)
+                    decodeRaw(extractor, format, writer, durationUs, isCancelled, onProgress)
                 } else {
-                    decodeCompressed(extractor, format, mime, writer, durationUs, onProgress)
+                    decodeCompressed(extractor, format, mime, writer, durationUs, isCancelled, onProgress)
                 }
             } finally {
                 writer.close()
@@ -70,6 +71,7 @@ object MediaAudioExtractor {
         format: MediaFormat,
         writer: WavFileWriter,
         durationUs: Long,
+        isCancelled: () -> Boolean,
         onProgress: (Long, Long) -> Unit,
     ) {
         val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
@@ -82,6 +84,7 @@ object MediaAudioExtractor {
         val resampler = MonoResampler(rate, channels, TARGET_SAMPLE_RATE)
         val buffer = ByteBuffer.allocateDirect(256 * 1024)
         while (true) {
+            if (isCancelled()) throw IOException("لغو شد")
             buffer.clear()
             val size = extractor.readSampleData(buffer, 0)
             if (size < 0) break
@@ -100,6 +103,7 @@ object MediaAudioExtractor {
         mime: String,
         writer: WavFileWriter,
         durationUs: Long,
+        isCancelled: () -> Boolean,
         onProgress: (Long, Long) -> Unit,
     ) {
         val codec = MediaCodec.createDecoderByType(mime)
@@ -119,6 +123,7 @@ object MediaAudioExtractor {
             codec.configure(format, null, null, 0)
             codec.start()
             while (!outputDone) {
+                if (isCancelled()) throw IOException("لغو شد")
                 if (!inputDone) {
                     val inIndex = codec.dequeueInputBuffer(10_000)
                     if (inIndex >= 0) {

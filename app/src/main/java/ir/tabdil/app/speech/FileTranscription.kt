@@ -4,48 +4,56 @@ import android.content.Context
 import android.net.Uri
 import ir.tabdil.app.Preferences
 import ir.tabdil.app.audio.MediaAudioExtractor
+import kotlinx.coroutines.CancellationException
 import java.io.File
 
 object FileTranscription {
+
+    const val STAGE_EXTRACT = "استخراج صدا از فایل"
+    const val STAGE_PREPARE = "آماده‌سازی موتور تشخیص گفتار"
+    const val STAGE_RECOGNIZE = "تشخیص گفتار"
+    const val STAGE_SAVE = "ذخیرهٔ متن"
 
     data class Result(val text: String, val durationMs: Long)
 
     fun transcribe(
         context: Context,
         uri: Uri,
-        onStage: (String) -> Unit,
-        onProgress: (Float) -> Unit,
+        onUpdate: (String, Float) -> Unit,
+        isCancelled: () -> Boolean,
     ): Result {
         val language = Preferences.language(context)
         val dir = File(context.cacheDir, "transcribe").apply { mkdirs() }
-        val wav = File(dir, "input.wav")
+        val wav = File(dir, "input-${System.nanoTime()}.wav")
         try {
-            onStage("استخراج صدا از فایل…")
-            onProgress(0f)
-            val extractedMs = MediaAudioExtractor.extract(context, uri, wav) { done, total ->
-                if (total > 0L) {
-                    val fraction = done.toFloat() / total.toFloat()
-                    onProgress((fraction * 0.3f).coerceIn(0f, 0.3f))
+            onUpdate(STAGE_EXTRACT, 0f)
+            val extractedMs = MediaAudioExtractor.extract(
+                context = context,
+                uri = uri,
+                out = wav,
+                isCancelled = isCancelled,
+            ) { done, total ->
+                if (total > 0) {
+                    onUpdate(
+                        STAGE_EXTRACT,
+                        (done.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+                    )
                 }
             }
+            if (isCancelled()) throw CancellationException()
 
-            onStage("آماده‌سازی موتور تشخیص گفتار…")
+            onUpdate(STAGE_PREPARE, 0f)
             val segments = Transcriber.transcribeWav(
                 context = context,
                 wav = wav,
                 language = language,
-                onProgress = { fraction ->
-                    onProgress((0.3f + fraction * 0.7f).coerceIn(0.3f, 1f))
-                },
+                isCancelled = isCancelled,
+                onProgress = { fraction -> onUpdate(STAGE_RECOGNIZE, fraction) },
             )
 
-            onStage("ذخیرهٔ متن…")
+            onUpdate(STAGE_SAVE, 1f)
             val text = segments.joinToString(" ") { it.text }.trim()
-            val durationMs = if (extractedMs > 0) {
-                extractedMs
-            } else {
-                segments.lastOrNull()?.endMs ?: 0L
-            }
+            val durationMs = if (extractedMs > 0) extractedMs else segments.lastOrNull()?.endMs ?: 0L
             return Result(text, durationMs)
         } finally {
             runCatching { wav.delete() }
