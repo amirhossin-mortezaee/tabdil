@@ -72,8 +72,30 @@
     <string name="download_failed">دانلود ناموفق بود</string>
     <string name="download_ready">مدل‌ها از قبل آماده‌اند</string>
     <string name="action_retry">تلاش دوباره</string>
-    <string name="models_ready">مدل‌ها آماده‌اند — همه‌چیز آفلاین است</string>
-    <string name="models_missing_hint">مدل‌ها دانلود نشده‌اند — برای شروع دانلود بزن</string>
+    <string name="models_ready">مدل فعال: %1$s — آماده</string>
+    <string name="models_missing">مدل فعال: %1$s — دانلود نشده؛ بزن</string>
+
+    <string name="models_title">مدل‌های تشخیص گفتار</string>
+    <string name="models_desc">هیچ مدلی داخل برنامه نیست؛ هرکدام را خواستی دانلود کن. بعد از دانلود، همه‌چیز آفلاین کار می‌کند.</string>
+    <string name="models_note">هر سه مدل چندزبانه‌اند و فارسی + کلمه‌های انگلیسی را با هم می‌فهمند؛ تفاوتشان حجم و دقت است.</string>
+    <string name="models_badge_selected">مدل فعال</string>
+    <string name="models_badge_recommended">پیشنهاد برای گوشی تو</string>
+    <string name="models_download">دانلود</string>
+    <string name="models_cancel_download">لغو دانلود</string>
+    <string name="models_use">استفاده از این مدل</string>
+    <string name="models_in_use">در حال استفاده</string>
+    <string name="models_delete">حذف</string>
+    <string name="models_downloading">دانلود %1$d٪</string>
+    <string name="models_size">%1$d مگابایت</string>
+    <string name="models_done">مدل دانلود شد و انتخاب شد</string>
+    <string name="models_deleted">مدل حذف شد</string>
+    <string name="models_status_none">مدل: بررسی…</string>
+    <string name="model_not_downloaded">مدل دانلود نشده است</string>
+
+    <string name="update_available">نسخهٔ %1$s آماده است</string>
+    <string name="update_install">دانلود و نصب</string>
+    <string name="update_installed">نصب‌کننده باز شد؛ نصب را تأیید کن</string>
+    <string name="update_failed">به‌روزرسانی ناموفق بود</string>
 
     <string name="panel_title">در حال تبدیل</string>
     <string name="panel_clear">پاک کردن</string>

@@ -1,6 +1,7 @@
 package ir.tabdil.app.ml
 
 import android.content.Context
+import ir.tabdil.app.Preferences
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -8,27 +9,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Downloads the speech models on first use so the APK stays small.
- * Files are stored in the app's private files directory and loaded from disk
- * by sherpa-onnx (assetManager = null).
+ * Downloads the selected Whisper model on demand. Files live in the app's
+ * private files directory and are loaded from disk by sherpa-onnx
+ * (assetManager = null), so the APK itself carries no model.
  */
 object ModelManager {
     private const val BASE_URL =
-        "https://github.com/amirhossin-mortezaee/tabdil/releases/download/models-v1"
-
-    data class Spec(val name: String, val bytes: Long)
-
-    const val ENCODER = "base-encoder.int8.onnx"
-    const val DECODER = "base-decoder.int8.onnx"
-    const val TOKENS = "base-tokens.txt"
-    const val VAD = "silero_vad.onnx"
-
-    private val specs = listOf(
-        Spec(ENCODER, 29_120_534L),
-        Spec(DECODER, 130_672_026L),
-        Spec(TOKENS, 816_730L),
-        Spec(VAD, 643_854L),
-    )
+        "https://github.com/amirhossin-mortezaee/tabdil/releases/download"
 
     @Volatile private var cancelled = false
 
@@ -37,10 +24,27 @@ object ModelManager {
     fun path(context: Context, name: String): String =
         File(directory(context), name).absolutePath
 
-    fun totalBytes(): Long = specs.sumOf { it.bytes }
+    fun vadPath(context: Context): String = path(context, ModelCatalog.VAD)
 
-    fun isReady(context: Context): Boolean = specs.all { spec ->
-        File(directory(context), spec.name).length() == spec.bytes
+    fun selected(context: Context): ModelCatalog.Model {
+        val stored = ModelCatalog.byId(Preferences.model(context))
+        if (stored != null) return stored
+        val recommended = ModelCatalog.recommendation(context).model
+        if (isInstalled(context, recommended)) return recommended
+        return ModelCatalog.models.firstOrNull { isInstalled(context, it) } ?: recommended
+    }
+
+    fun isInstalled(context: Context, model: ModelCatalog.Model): Boolean {
+        val dir = directory(context)
+        if (File(dir, ModelCatalog.VAD).length() != ModelCatalog.VAD_BYTES) return false
+        return model.parts.all { File(dir, it.name).length() == it.bytes }
+    }
+
+    fun isAnyInstalled(context: Context): Boolean =
+        ModelCatalog.models.any { isInstalled(context, it) }
+
+    fun select(context: Context, model: ModelCatalog.Model) {
+        Preferences.setModel(context, model.id)
     }
 
     fun cancel() {
@@ -51,50 +55,84 @@ object ModelManager {
         cancelled = false
     }
 
-    fun download(context: Context, onProgress: (Float) -> Unit) {
+    fun delete(context: Context, model: ModelCatalog.Model) {
+        val dir = directory(context)
+        for (part in model.parts) {
+            File(dir, part.name).delete()
+            File(dir, part.name + ".part").delete()
+        }
+        if (Preferences.model(context) == model.id) {
+            Preferences.setModel(context, "")
+        }
+    }
+
+    fun download(
+        context: Context,
+        model: ModelCatalog.Model,
+        onProgress: (Float) -> Unit,
+    ) {
         cancelled = false
         val dir = directory(context).apply { mkdirs() }
-        val total = totalBytes()
+        val total = model.downloadBytes + ModelCatalog.VAD_BYTES
         var done = 0L
 
-        for (spec in specs) {
-            if (cancelled) throw IOException("دانلود لغو شد")
+        val vad = File(dir, ModelCatalog.VAD)
+        if (vad.length() != ModelCatalog.VAD_BYTES) {
+            downloadFile("$BASE_URL/${ModelCatalog.VAD_TAG}/${ModelCatalog.VAD}", vad, ModelCatalog.VAD_BYTES) { written ->
+                onProgress(((done + written).toFloat() / total).coerceIn(0f, 1f))
+            }
+            done += ModelCatalog.VAD_BYTES
+            onProgress(done.toFloat() / total)
+        }
 
-            val target = File(dir, spec.name)
-            if (target.length() == spec.bytes) {
-                done += spec.bytes
+        for (part in model.parts) {
+            val target = File(dir, part.name)
+            if (target.length() == part.bytes) {
+                done += part.bytes
                 onProgress(done.toFloat() / total)
                 continue
             }
-
-            val part = File(dir, spec.name + ".part")
-            if (part.exists()) part.delete()
-
-            var reported = 0L
-            downloadOne("$BASE_URL/${spec.name}", part) { written ->
-                if (written - reported >= 256 * 1024) {
-                    reported = written
-                    onProgress(((done + written).toFloat() / total).coerceIn(0f, 1f))
-                }
+            downloadFile("$BASE_URL/${model.releaseTag}/${part.name}", target, part.bytes) { written ->
+                onProgress(((done + written).toFloat() / total).coerceIn(0f, 1f))
             }
-
-            if (part.length() != spec.bytes) {
-                part.delete()
-                throw IOException("دانلود ${spec.name} کامل نشد؛ دوباره تلاش کن")
-            }
-            if (target.exists() && !target.delete()) {
-                throw IOException("جایگزینی ${spec.name} ممکن نشد")
-            }
-            if (!part.renameTo(target)) {
-                throw IOException("ذخیرهٔ ${spec.name} ممکن نشد")
-            }
-
-            done += spec.bytes
+            done += part.bytes
             onProgress(done.toFloat() / total)
         }
     }
 
-    private fun downloadOne(url: String, target: File, onWritten: (Long) -> Unit) {
+    private fun downloadFile(
+        url: String,
+        target: File,
+        bytes: Long,
+        onWritten: (Long) -> Unit,
+    ) {
+        val part = File(target.parentFile, target.name + ".part")
+        if (part.exists()) part.delete()
+
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                fetchInto(url, part, onWritten)
+                if (part.length() != bytes) {
+                    throw IOException("دانلود ${target.name} کامل نشد")
+                }
+                if (target.exists() && !target.delete()) {
+                    throw IOException("جایگزینی ${target.name} ممکن نشد")
+                }
+                if (!part.renameTo(target)) {
+                    throw IOException("ذخیرهٔ ${target.name} ممکن نشد")
+                }
+                return
+            } catch (t: IOException) {
+                part.delete()
+                if (cancelled || attempt >= 3) throw t
+                onWritten(0L)
+            }
+        }
+    }
+
+    private fun fetchInto(url: String, target: File, onWritten: (Long) -> Unit) {
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 20_000
         connection.readTimeout = 30_000
@@ -103,7 +141,7 @@ object ModelManager {
         try {
             val code = connection.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IOException("دانلود مدل با خطای $code متوقف شد")
+                throw IOException("دانلود با خطای $code متوقف شد")
             }
             connection.inputStream.use { input ->
                 FileOutputStream(target).use { output ->

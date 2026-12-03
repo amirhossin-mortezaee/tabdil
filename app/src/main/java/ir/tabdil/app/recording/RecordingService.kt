@@ -81,10 +81,10 @@ class RecordingService : Service() {
         LiveState.running.value = true
         LiveState.status.value = getString(R.string.record_status_preparing)
         startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.record_status_preparing), true))
-        if (!ModelManager.isReady(applicationContext)) {
+        if (!ModelManager.isInstalled(applicationContext, ModelManager.selected(applicationContext))) {
             running = false
             LiveState.running.value = false
-            LiveState.status.value = getString(R.string.models_missing_hint)
+            LiveState.status.value = getString(R.string.model_not_downloaded)
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
             return

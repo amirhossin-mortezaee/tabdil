@@ -20,6 +20,7 @@ import ir.tabdil.app.databinding.ActivityMainBinding
 import ir.tabdil.app.databinding.ItemJobBinding
 import ir.tabdil.app.ml.ModelManager
 import ir.tabdil.app.queue.TranscriptionQueue
+import ir.tabdil.app.update.UpdateChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,6 +30,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val jobRows = HashMap<String, ItemJobBinding>()
+    private var update: UpdateChecker.Update? = null
+    private var updateChecked = false
 
     private val pickFiles =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -58,12 +61,13 @@ class MainActivity : AppCompatActivity() {
         binding.btnLanguageEn.setOnClickListener { setLanguage(Preferences.LANGUAGE_EN) }
         binding.btnLanguageAuto.setOnClickListener { setLanguage(Preferences.LANGUAGE_AUTO) }
         binding.textModels.setOnClickListener {
-            startActivity(Intent(this, DownloadModelsActivity::class.java))
+            startActivity(Intent(this, ModelsActivity::class.java))
         }
         binding.btnClearJobs.setOnClickListener {
             TranscriptionQueue.clearFinished()
             renderJobs(TranscriptionQueue.jobs.value)
         }
+        binding.btnUpdate.setOnClickListener { startUpdate() }
 
         updateLanguageChips()
         updateModelsStatus()
@@ -76,16 +80,18 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             handleIntent(intent)
-            if (!ModelManager.isReady(this)) {
-                startActivity(Intent(this, DownloadModelsActivity::class.java))
+            if (!ModelManager.isAnyInstalled(this)) {
+                startActivity(Intent(this, ModelsActivity::class.java))
             }
         }
+        checkUpdates()
     }
 
     override fun onResume() {
         super.onResume()
         updateModelsStatus()
         renderJobs(TranscriptionQueue.jobs.value)
+        checkUpdates()
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -211,18 +217,61 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateModelsStatus() {
-        val ready = ModelManager.isReady(this)
-        binding.textModels.text = getString(
-            if (ready) R.string.models_ready else R.string.models_missing_hint
-        )
+        val model = ModelManager.selected(this)
+        val installed = ModelManager.isInstalled(this, model)
+        binding.textModels.text = if (installed) {
+            getString(R.string.models_ready, model.title)
+        } else {
+            getString(R.string.models_missing, model.title)
+        }
         binding.textModels.setTextColor(
-            ContextCompat.getColor(this, if (ready) R.color.brand else R.color.accent)
+            ContextCompat.getColor(this, if (installed) R.color.brand else R.color.accent)
         )
     }
 
+    private fun checkUpdates() {
+        if (updateChecked) return
+        updateChecked = true
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                runCatching { UpdateChecker.check() }.getOrNull()
+            }
+            if (found == null) return@launch
+            update = found
+            binding.cardUpdate.visibility = View.VISIBLE
+            binding.textUpdate.text = getString(R.string.update_available, found.versionName)
+        }
+    }
+
+    private fun startUpdate() {
+        val found = update ?: return
+        binding.btnUpdate.isEnabled = false
+        binding.progressUpdate.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            try {
+                val apk = withContext(Dispatchers.IO) {
+                    UpdateChecker.download(this@MainActivity, found) { progress ->
+                        runOnUiThread {
+                            binding.progressUpdate.setProgressCompat(
+                                (progress * 1000).toInt().coerceIn(0, 1000),
+                                true,
+                            )
+                        }
+                    }
+                }
+                UpdateChecker.install(this@MainActivity, apk)
+                binding.textUpdate.text = getString(R.string.update_installed)
+            } catch (t: Throwable) {
+                binding.btnUpdate.isEnabled = true
+                binding.progressUpdate.visibility = View.GONE
+                toast(t.message ?: getString(R.string.update_failed))
+            }
+        }
+    }
+
     private fun needModels(): Boolean {
-        if (ModelManager.isReady(this)) return false
-        startActivity(Intent(this, DownloadModelsActivity::class.java))
+        if (ModelManager.isAnyInstalled(this)) return false
+        startActivity(Intent(this, ModelsActivity::class.java))
         return true
     }
 

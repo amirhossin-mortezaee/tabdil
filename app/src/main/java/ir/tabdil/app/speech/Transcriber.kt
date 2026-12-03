@@ -33,18 +33,19 @@ object Transcriber {
 
     fun createRecognizer(context: Context, language: String): OfflineRecognizer {
         val app = context.applicationContext
-        if (!ModelManager.isReady(app)) {
-            throw IllegalStateException("مدل‌ها دانلود نشده‌اند")
+        val model = ModelManager.selected(app)
+        if (!ModelManager.isInstalled(app, model)) {
+            throw IllegalStateException("مدل دانلود نشده است")
         }
         val whisper = OfflineWhisperModelConfig(
-            encoder = ModelManager.path(app, ModelManager.ENCODER),
-            decoder = ModelManager.path(app, ModelManager.DECODER),
+            encoder = ModelManager.path(app, model.encoder),
+            decoder = ModelManager.path(app, model.decoder),
             language = language,
             task = "transcribe",
         )
         val modelConfig = OfflineModelConfig(
             whisper = whisper,
-            tokens = ModelManager.path(app, ModelManager.TOKENS),
+            tokens = ModelManager.path(app, model.tokens),
             numThreads = 2,
             modelType = "whisper",
         )
@@ -59,11 +60,11 @@ object Transcriber {
 
     fun createVad(context: Context): Vad {
         val app = context.applicationContext
-        if (!ModelManager.isReady(app)) {
-            throw IllegalStateException("مدل‌ها دانلود نشده‌اند")
+        if (!ModelManager.isInstalled(app, ModelManager.selected(app))) {
+            throw IllegalStateException("مدل دانلود نشده است")
         }
         val silero = SileroVadModelConfig(
-            model = ModelManager.path(app, ModelManager.VAD),
+            model = ModelManager.vadPath(app),
             threshold = 0.5f,
             minSilenceDuration = 0.25f,
             minSpeechDuration = 0.25f,
